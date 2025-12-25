@@ -1,539 +1,1420 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Titan Scale: Character Creator</title>
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#000000">
-    
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <style>
-        html { background-color: #000000; }
-        body { margin: 0; padding: 0; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: white; background-color: #000000; overflow-y: auto; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-        #root { width: 100%; position: relative; z-index: 1; }
-        
-        /* Custom Inputs */
-        input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; height: 24px; cursor: pointer; }
-        input[type=range]:focus { outline: none; }
-        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #ffffff; cursor: pointer; margin-top: -6px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
-        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px; }
-        
-        * { transition-property: color, background-color, border-color, opacity, transform, box-shadow, filter; transition-duration: 200ms; }
-        .fade-slide-up { animation: fadeSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        
-        /* Hide scrollbar for swipe views */
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Titan Scale: Character Creator</title>
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    html { background-color: #000000; }
+    body {
+      margin: 0; padding: 0; min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: white; background-color: #000000;
+      overflow-y: auto; overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    #root { width: 100%; position: relative; z-index: 1; }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+    input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; height: 24px; cursor: pointer; }
+    input[type=range]:focus { outline: none; }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px; width: 16px; border-radius: 50%;
+      background: #ffffff; cursor: pointer; margin-top: -6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%; height: 4px; cursor: pointer;
+      background: rgba(255,255,255,0.2); border-radius: 2px;
+    }
+
+    * {
+      transition-property: color, background-color, border-color, opacity, transform, box-shadow, filter;
+      transition-duration: 200ms;
+    }
+
+    .fade-slide-up { animation: fadeSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
 </head>
+
 <body>
-    <div id="root"></div>
+  <div id="root"></div>
 
-    <script type="text/babel">
-        const { useState, useMemo, useEffect, useRef } = React;
-        const { createRoot } = ReactDOM;
+  <script type="text/babel">
+    const { useState, useMemo, useEffect, useRef } = React;
+    const { createRoot } = ReactDOM;
 
-        // --- UTILS ---
-        const hslToHex = (h, s, l) => { l /= 100; const a = s * Math.min(l, 1 - l) / 100; const f = n => { const k = (n + h / 30) % 12; const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1); return Math.round(255 * color).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
-        const hexToRgba = (hex, alpha) => { const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); return result ? `rgba(${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}, ${alpha})` : `rgba(0,0,0,${alpha})`; }
-        const getContrastColor = (hex) => { const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); const yiq = result ? ((parseInt(result[1], 16) * 299) + (parseInt(result[2], 16) * 587) + (parseInt(result[3], 16) * 114)) / 1000 : 0; return yiq >= 128 ? '#000000' : '#FFFFFF'; }
-        const useCountUp = (end, duration = 600, decimals = 1) => { const [value, setValue] = useState(0); useEffect(() => { const target = isNaN(end) ? 0 : end; let start = value; let startTime = null; const animate = (time) => { if (!startTime) startTime = time; const progress = Math.min((time - startTime) / duration, 1); setValue(start + (target - start) * progress); if (progress < 1) requestAnimationFrame(animate); }; requestAnimationFrame(animate); }, [end]); return isNaN(value) ? "0.0" : value.toFixed(decimals); };
+    // --------------------
+    // UTILS
+    // --------------------
+    const hslToHex = (h, s, l) => {
+      l /= 100;
+      const a = s * Math.min(l, 1 - l) / 100;
+      const f = n => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    };
 
-        // --- ICONS ---
-        const Icon = ({ path, size = 24, style = {} }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style} dangerouslySetInnerHTML={{ __html: path }} />;
-        const ICONS = {
-            Dna: '<path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="M17 6l-2.5-2.5"/><path d="M14 8l-1-1"/><path d="M7 18l2.5 2.5"/><path d="M3.5 14.5l-1 1"/><path d="M20 9l2.5 2.5"/><path d="M14.5 12.5l1 1"/><path d="M10.5 10.5l-1-1"/><path d="M5 14l-2.5 2.5"/>',
-            Target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-            Scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
-            Cycle: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
-            Muscle: '<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/>',
-            Drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>'
+    const hexToRgba = (hex, alpha) => {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result
+        ? `rgba(${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}, ${alpha})`
+        : `rgba(0,0,0,${alpha})`;
+    };
+
+    const getContrastColor = (hex) => {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      const yiq = result
+        ? ((parseInt(result[1], 16) * 299) + (parseInt(result[2], 16) * 587) + (parseInt(result[3], 16) * 114)) / 1000
+        : 0;
+      return yiq >= 128 ? '#000000' : '#FFFFFF';
+    };
+
+    const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+
+    // Stable per-cell pseudo-random selection (no runtime randomness)
+    const hashSeed = (m, f) => {
+      let x = (m + 1) * 73856093 ^ (f + 1) * 19349663;
+      x = (x ^ (x >>> 13)) >>> 0;
+      x = (x * 1274126177) >>> 0;
+      return x >>> 0;
+    };
+
+    const pick = (arr, seed, salt = 0) => {
+      if (!arr || arr.length === 0) return "";
+      return arr[(seed + salt) % arr.length];
+    };
+
+    // CountUp as a component (safe; no conditional hooks)
+    const CountUp = ({ end, duration = 600, decimals = 1 }) => {
+      const [value, setValue] = useState(0);
+      const prev = useRef(0);
+
+      useEffect(() => {
+        const target = isNaN(end) ? 0 : end;
+        const start = prev.current;
+        let startTime = null;
+
+        const animate = (time) => {
+          if (!startTime) startTime = time;
+          const progress = Math.min((time - startTime) / duration, 1);
+          const next = start + (target - start) * progress;
+          setValue(next);
+          if (progress < 1) requestAnimationFrame(animate);
+          else prev.current = target;
         };
 
-        // --- SUB-COMPONENTS ---
-        const SpectrumList = ({ tiers, currentVal, accentColor, formatVal }) => {
-            return (
-                <div className="w-1/2 flex-shrink-0 px-6 max-h-[350px] overflow-y-auto no-scrollbar py-6 overscroll-contain">
-                    <div className="relative pl-4 space-y-2">
-                        <div className="absolute left-[6px] top-2 bottom-2 w-px bg-gradient-to-b from-transparent via-white/20 to-transparent z-0"></div>
-                        {tiers.map((tier, i) => {
-                            const min = Array.isArray(tier.val) ? tier.val[0] : tier.min;
-                            const max = Array.isArray(tier.val) ? tier.val[1] : tier.max;
-                            const isActive = currentVal >= min && currentVal < max;
-                            
-                            let progress = 0;
-                            if (currentVal >= max) progress = 100;
-                            else if (currentVal > min) progress = ((currentVal - min) / (max - min)) * 100;
-                            
-                            return (
-                                <div key={i} className={`relative group transition-all duration-300`}>
-                                    <div className={`absolute left-[-13px] top-3.5 w-[7px] h-[7px] rounded-full z-10 border transition-colors duration-300 ${isActive ? 'bg-black border-white scale-125' : 'bg-slate-900 border-white/20'}`} style={isActive ? {borderColor: accentColor, backgroundColor: accentColor} : {}}></div>
-                                    <div className={`relative rounded-r-lg border-l-2 pl-3 pr-3 py-2 transition-all duration-300 ${isActive ? 'bg-gradient-to-r from-white/10 to-transparent border-white' : 'border-transparent opacity-40 hover:opacity-70'}`} style={isActive ? {borderColor: accentColor} : {}}>
-                                        <div className="flex justify-between items-center relative z-10">
-                                            <span className={`text-[11px] font-bold uppercase ${isActive ? 'text-white' : 'text-slate-400'}`}>{tier.label}</span>
-                                            <span className="text-[9px] font-mono text-slate-500">{min}-{max}</span>
-                                        </div>
-                                        {isActive && (
-                                            <div className="mt-2 mb-1">
-                                                <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
-                                                    <div className="h-full rounded-full transition-all duration-1000 ease-out shadow-[0_0_10px_currentColor]" style={{ width: `${progress}%`, backgroundColor: accentColor, color: accentColor }} />
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            )
-                        })}
-                    </div>
+        requestAnimationFrame(animate);
+      }, [end, duration]);
+
+      const out = isNaN(value) ? 0 : value;
+      return <>{out.toFixed(decimals)}</>;
+    };
+
+    // --------------------
+    // ICONS
+    // --------------------
+    const Icon = ({ path, size = 24, style = {} }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={style}
+        dangerouslySetInnerHTML={{ __html: path }}
+      />
+    );
+
+    const ICONS = {
+      Dna: '<path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="M17 6l-2.5-2.5"/><path d="M14 8l-1-1"/><path d="M7 18l2.5 2.5"/><path d="M3.5 14.5l-1 1"/><path d="M20 9l2.5 2.5"/><path d="M14.5 12.5l1 1"/><path d="M10.5 10.5l-1-1"/><path d="M5 14l-2.5 2.5"/>',
+      Target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+      Scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+      Cycle: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+      Muscle: '<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/>',
+      Drop: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+      Help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'
+    };
+
+    // --------------------
+    // HELP MODAL (UPGRADED)
+    // --------------------
+    const HelpModal = ({ onClose, accentColor }) => {
+      useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [onClose]);
+
+      // Example A (anchor height: 1.80m)
+      const exA = { h: 1.80, w: 85, bf: 15 };
+      const exA_ffm = exA.w * (1 - exA.bf / 100);
+      const exA_ffmi = exA_ffm / (exA.h * exA.h);
+      const exA_nffmi = exA_ffmi + 6.1 * (1.8 - exA.h);
+
+      // Example B (taller person; illustrates why nFFMI exists)
+      const exB = { h: 1.95, w: 95, bf: 15 };
+      const exB_ffm = exB.w * (1 - exB.bf / 100);
+      const exB_ffmi = exB_ffm / (exB.h * exB.h);
+      const exB_nffmi = exB_ffmi + 6.1 * (1.8 - exB.h);
+
+      const pill = (text) => (
+        <span className="inline-flex items-center px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold uppercase tracking-wide text-slate-300">
+          {text}
+        </span>
+      );
+
+      return (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm fade-slide-up"
+          onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-slate-900/90 border border-white/10 rounded-3xl max-w-sm w-full p-6 relative shadow-2xl overflow-y-auto max-h-[82vh]"
+            onClick={(e) => e.stopPropagation()}
+            style={{ boxShadow: `0 0 40px -10px ${hexToRgba(accentColor, 0.22)}` }}
+          >
+            <button
+              onClick={onClose}
+              className="absolute top-4 right-4 p-2 text-slate-500 hover:text-white transition-colors"
+              aria-label="Close"
+              title="Close"
+            >
+              ✕
+            </button>
+
+            <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+              <Icon path={ICONS.Dna} size={20} style={{ color: accentColor }} />
+              What is Titan Scale?
+            </h2>
+
+            <p className="text-sm text-slate-300 leading-relaxed mb-4">
+              Titan Scale is a physique character creator built on <strong>anthropometry</strong>—simple indices that help compare
+              “how built” someone is without relying on vibes alone. Use it realistically to track progress, or push it into fantasy
+              ranges for archetypes and character design.
+            </p>
+
+            <div className="space-y-3">
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h3 className="font-bold text-white">Body Fat %</h3>
+                  {pill("look / conditioning")}
                 </div>
-            );
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Body fat changes the “texture” of the physique: dryness, separation, vascularity, and how sharp or soft the silhouette reads.
+                  Titan Scale pairs body fat with muscularity so the same “size” can look totally different.
+                </p>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h3 className="font-bold text-white">FFMI</h3>
+                  {pill("muscularity index")}
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed mb-2">
+                  <strong>FFMI</strong> (Fat-Free Mass Index) is like BMI, but it uses <em>fat-free mass</em> instead of total weight.
+                  In this app, fat-free mass is estimated from weight and body fat %, so it includes muscle plus other non-fat tissues
+                  (water, organs, bone/mineral). It’s still a useful proxy for “how much non-fat mass you carry for your height.”
+                </p>
+
+                <div className="text-[11px] font-mono text-slate-300 space-y-1">
+                  <div>FFM = Weight × (1 − BodyFat)</div>
+                  <div>FFMI = FFM / Height²</div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h3 className="font-bold text-white">nFFMI (Normalized)</h3>
+                  {pill("height fairness")}
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed mb-2">
+                  Taller people can score differently even when they look similarly “thick,” because mass is distributed over a larger frame.
+                  <strong> nFFMI</strong> adjusts FFMI toward a standard height (1.8m) to make comparisons feel fairer across heights.
+                  It’s a practical convention, not a law of biology.
+                </p>
+
+                <div className="text-[11px] font-mono text-slate-300 space-y-1">
+                  <div>nFFMI = FFMI + 6.1 × (1.8 − Height)</div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <h3 className="font-bold text-white mb-2">Concrete example</h3>
+
+                <div className="space-y-2 text-xs text-slate-300">
+                  <div className="p-3 rounded-xl bg-black/30 border border-white/10">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-white">Example A (1.80m)</span>
+                      <span className="text-slate-400 font-mono">85kg @ 15%</span>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-2 gap-2 font-mono">
+                      <div className="rounded-lg bg-white/5 border border-white/10 p-2">
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">FFMI</div>
+                        <div className="text-white font-bold">{exA_ffmi.toFixed(1)}</div>
+                      </div>
+                      <div className="rounded-lg bg-white/5 border border-white/10 p-2">
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">nFFMI</div>
+                        <div className="text-white font-bold">{exA_nffmi.toFixed(1)}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 text-slate-400">
+                      At 1.80m (the anchor), FFMI and nFFMI match.
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-black/30 border border-white/10">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-white">Example B (taller)</span>
+                      <span className="text-slate-400 font-mono">95kg @ 15%</span>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-2 gap-2 font-mono">
+                      <div className="rounded-lg bg-white/5 border border-white/10 p-2">
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">FFMI</div>
+                        <div className="text-white font-bold">{exB_ffmi.toFixed(1)}</div>
+                      </div>
+                      <div className="rounded-lg bg-white/5 border border-white/10 p-2">
+                        <div className="text-[10px] text-slate-400 uppercase font-bold">nFFMI</div>
+                        <div className="text-white font-bold">{exB_nffmi.toFixed(1)}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 text-slate-400">
+                      nFFMI nudges the score toward a shared comparison height to better match perceived “thickness.”
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <h3 className="font-bold text-white mb-2 text-xs uppercase tracking-wider">How this app is useful</h3>
+                <ul className="list-disc list-outside ml-4 space-y-1 text-xs text-slate-400">
+                  <li><strong>Analyze</strong>: classify your current muscularity + conditioning into tiers.</li>
+                  <li><strong>Target</strong>: pick an FFMI/nFFMI goal and see the weight you’d need at a given body fat %.</li>
+                  <li><strong>Compare</strong>: toggle FFMI vs nFFMI to understand the height effect.</li>
+                  <li><strong>Versatile</strong>: keep it realistic for training, or push extremes for fantasy builds and archetypes.</li>
+                </ul>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-black/30 border border-white/10">
+                <h3 className="font-bold text-white mb-1">Important note</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Outputs depend on your body fat estimate. If your body fat % is off, FFMI/nFFMI will be off too.
+                  Treat Titan Scale as a visualization and planning tool—not a medical measurement.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={onClose}
+              className="w-full mt-6 py-3 rounded-xl font-bold text-black text-xs uppercase tracking-wide transition-transform active:scale-95"
+              style={{ backgroundColor: accentColor }}
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      );
+    };
+
+    // --------------------
+    // COPY (MUSCLE + FAT)
+    // --------------------
+    const MUSCLE_COPY = [
+      { short: "Wasted Frame", visual: ["Severe lack of mass; bony landmarks dominate and thickness is minimal.", "Hollow-looking structure; little muscle volume to carry shape."], impact: ["Reads fragile up close.", "Low structural presence."] },
+      { short: "Atrophied Build", visual: ["Flat muscle bellies; minimal shoulder cap; low limb volume.", "Under-muscled silhouette; little thickness through the torso and arms."], impact: ["Reads underpowered.", "Presence is minimal."] },
+      { short: "Frail Frame", visual: ["Light structure; slender limbs; limited taper and thickness.", "A narrow silhouette where lines show, but volume is scarce."], impact: ["Light presence.", "Not imposing."] },
+      { short: "Baseline Build", visual: ["Standard proportions; mild shape; neither thick nor particularly tapered.", "Neutral silhouette; looks normal in clothes and relaxed posture."], impact: ["Functional baseline.", "Unremarkable presence."] },
+      { short: "Recreational Shape", visual: ["Noticeably trained outline; modest shoulder cap and cleaner lines.", "A fitter silhouette with some taper and a more athletic frame."], impact: ["Looks trained and capable.", "Clearly in better shape than average."] },
+      { short: "Noticeably Built", visual: ["Size starts to read: fuller delts and arms, stronger taper, thicker legs.", "The frame looks trained from every angle; the silhouette holds shape even relaxed."], impact: ["Looks strong in a satisfying way.", "Has real ‘built’ presence."] },
+      { short: "Serious Thickness", visual: ["Broad shoulders and dense limbs; the physique reads heavy and solid.", "Traps/delts/legs look packed; there’s mass on the frame, not just shape."], impact: ["Hard not to admire the density.", "Looks like it carries power."] },
+      { short: "Showpiece Physique", visual: ["Round delts, strong taper, and that clean ‘hero’ silhouette.", "Proportions pop: wide up top, tight through the waist, full everywhere else."], impact: ["Eye-catching on sight.", "Built to be noticed."] },
+      { short: "Bodybuilder Structure", visual: ["Large muscle groups with thick delts and legs; it reads like a bodybuilder even relaxed.", "Everything is ‘on’: chest, back, arms, legs—nothing looks small."], impact: ["Impressive immediately.", "That ‘this is serious’ mass."] },
+      { short: "Pro Mass", visual: ["Dense traps/chest/arms with legs that look loaded; size dominates the silhouette.", "Even standing still, the physique looks overfilled—thick everywhere."], impact: ["Jaw-drop size in normal settings.", "People notice instantly."] },
+      { short: "Elite Density", visual: ["Extreme thickness with oversized limbs; the frame looks unreal in person.", "Muscle bellies look packed and rounded—pure 3D mass."], impact: ["Hard to stop staring at the density.", "Looks like a walking highlight."] },
+      { short: "Freak Density", visual: ["Outlier thickness with clean structure—delts and limbs look loaded even relaxed.", "Everything reads 3D; the physique looks ‘overfilled’ in the best way."], impact: ["It’s the kind of mass you admire on reflex.", "The eye sticks to it."] },
+      { short: "Glitched Scale", visual: ["Proportions feel slightly wrong—like the body is tuned beyond normal rules.", "Density reads unnatural; the silhouette looks like a cheat code."], impact: ["You end up studying it like a puzzle.", "Makes other physiques look unfinished."] },
+      { short: "Engineered Monster", visual: ["Manufactured thickness: clean lines, brutal volume, deliberate shape.", "It doesn’t look grown; it looks assembled for maximum impact."], impact: ["Feels designed to be admired.", "Specimen-grade presence."] },
+      { short: "Kaiju Mass", visual: ["Monolithic size—every body part looks oversized by intent.", "Mass that doesn’t need to flex; the silhouette alone is intimidating."], impact: ["The room recalibrates around it.", "Pure spectacle, pure presence."] },
+      { short: "Titan-Class", visual: ["Scale stops reading as human—monumental density beyond comparison.", "A presence like a moving statue: mythic, inevitable, unforgettable."], impact: ["Not a physique—an event.", "Beyond comparison; only reaction."] }
+    ];
+
+    const FAT_COPY = [
+      { label: "Desiccated", short: "hyper-dry", visual: ["Extreme dryness; tight outline; harsh depletion cues.", "Paper-dry look; hollows show easily."], impact: ["Beyond normal leanness.", "Reads extreme."] },
+      { label: "Striated", short: "striated", visual: ["Striations appear in good light; thin-skin look.", "Dry detail; separation pops quickly."], impact: ["Very sharp conditioning.", "Detail-forward look."] },
+      { label: "Shredded", short: "shredded", visual: ["Deep separation; strong vascularity.", "Hard look; clear cuts across major groups."], impact: ["A definition lover’s zone.", "Aggressively lean."] },
+      { label: "Ripped", short: "ripped", visual: ["Clear separation; veins show easily.", "Lean, hard outline in most lighting."], impact: ["Looks dialed-in.", "Sharp and satisfying."] },
+      { label: "Cut", short: "cut", visual: ["Sharp outline; abs/lines show reliably.", "Crisp silhouette; consistent leanness."], impact: ["Lean and clean.", "Purposeful conditioning."] },
+      { label: "Defined", short: "defined", visual: ["Crisp definition; abs show in good light.", "Defined outline; decent separation."], impact: ["Clearly ‘in shape.’", "Fit-looking frame."] },
+      { label: "Lean", short: "lean", visual: ["Tight waist; light separation.", "Lean look; shape is clear, detail is moderate."], impact: ["Balanced and athletic.", "Good day-to-day leanness."] },
+      { label: "Off-Season", short: "fuller", visual: ["Fullness up; softer edges; less separation.", "Rounder look; more mass, less detail."], impact: ["Bulk phase vibe.", "Fullness-first."] },
+      { label: "Soft", short: "soft", visual: ["Blurred lines; definition muted.", "Shape matters more than cuts."], impact: ["Relaxed conditioning.", "Comfortably soft."] },
+      { label: "Overweight", short: "heavy", visual: ["Rounder silhouette; definition minimal.", "Mass reads more than detail."], impact: ["Size-forward look.", "Detail is secondary."] },
+      { label: "Obese", short: "very heavy", visual: ["Central mass dominates; definition largely lost.", "Silhouette driven by roundness/volume."], impact: ["Scale dominates impression.", "Weight becomes the main read."] },
+      { label: "Severely Obese", short: "extreme mass", visual: ["Extreme central mass; detail absent.", "Silhouette overwhelmed by volume."], impact: ["Scale overwhelms everything.", "Defined by mass alone."] }
+    ];
+
+    // --------------------
+    // CONDITIONING OVERRIDES
+    // --------------------
+    const conditioningOverride = (m, f, seed) => {
+      const lowM = m <= 2;
+      const borderlineM = m === 3;
+      const pleasantM = m >= 4;
+      const bigM = m >= 8;
+      const freakM = m >= 11;
+
+      // ULTRA-LOW BF
+      if (f === 0) {
+        if (lowM) {
+          return {
+            hook: pick(["Hollowed", "Severely Depleted", "Gaunt"], seed, 100),
+            fatVisual: pick([
+              "Severe depletion; hollows and bones show more than muscle lines.",
+              "Papery dryness with minimal volume; the look reads clinical, not aesthetic."
+            ], seed, 101),
+            fatImpact: pick(["Reads fragile and under-fueled.", "Depletion dominates the impression."], seed, 102),
+          };
+        }
+        if (borderlineM) {
+          return {
+            hook: pick(["Dry & Flat", "Borderline Hollow", "Wiry Depletion"], seed, 103),
+            fatVisual: pick([
+              "Very dry and tight, but the frame reads flat—lines show more than volume.",
+              "Sharp outline with a drained look; definition exists, fullness doesn’t."
+            ], seed, 104),
+            fatImpact: pick(["Borderline: more depleted than impressive.", "Reads ‘too far’ rather than ‘showcase.’"], seed, 105),
+          };
+        }
+        if (pleasantM && !freakM) {
+          return {
+            hook: pick(["Hyperreal Dry", "Glass-Dry Showcase", "Vacuum-Sealed"], seed, 106),
+            fatVisual: pick([
+              "Vacuum-sealed detail; separation looks etched into the skin.",
+              "Glass-dry sharpness—every line reads clean and intentional.",
+              "The physique looks rendered: too clean, too sharp, too precise."
+            ], seed, 107),
+            fatImpact: pick(["The eye gets stuck on the detail.", "Museum-grade conditioning.", "Definition-obsessed perfection."], seed, 108),
+          };
+        }
+        return {
+          hook: pick(["Mythic Dry", "Hyperreal Freak Dry", "Glass-Skin Freak"], seed, 109),
+          fatVisual: pick([
+            "Unreal dryness; grainy detail and etched separation everywhere, even relaxed.",
+            "Glass-skin sharpness with cuts that look carved into place—pure hyperreal definition."
+          ], seed, 110),
+          fatImpact: pick([
+            "Looks beyond normal human conditioning—pure spectacle for detail-obsessed eyes.",
+            "The definition becomes the whole story."
+          ], seed, 111),
+        };
+      }
+
+      if (f === 1) {
+        if (lowM) {
+          return {
+            hook: pick(["Wiry", "Gaunt Lean", "Dry Frame"], seed, 120),
+            fatVisual: pick([
+              "Very lean, but reads wiry; sharp bones show more than true striations.",
+              "Dry look without enough muscle to display full striations consistently."
+            ], seed, 121),
+            fatImpact: pick(["Under-muscled at extreme leanness.", "Reads depleted rather than ‘striated.’"], seed, 122),
+          };
+        }
+        if (borderlineM) {
+          return {
+            hook: pick(["Dry Lines", "Sharp but Flat", "Wiry Striations"], seed, 123),
+            fatVisual: pick([
+              "Some striation shows in good light, but the overall look stays light and drained.",
+              "Dry, sharp lines—still more ‘wiry’ than ‘3D.’"
+            ], seed, 124),
+            fatImpact: pick([
+              "Borderline impressive; still lacks mass to look ‘peel-worthy.’",
+              "The dryness stands out more than the musculature."
+            ], seed, 125),
+          };
+        }
+        if (pleasantM && !freakM) {
+          return {
+            hook: pick(["Striations at Rest", "Grainy Detail", "Surgical Separation"], seed, 126),
+            fatVisual: pick([
+              "Striations show without effort; the texture reads grainy and unreal.",
+              "Thin-skin look with clean separation—detail stays ‘on’ at rest.",
+              "Every muscle group looks separated on purpose; the body reads like a showcase."
+            ], seed, 127),
+            fatImpact: pick(["Definition becomes the main character.", "Addictive to look at if you’re into detail.", "A pure ‘detail-forward’ physique."], seed, 128),
+          };
+        }
+        return {
+          hook: pick(["Striation Overload", "Grainy Freak", "Striated Freak"], seed, 129),
+          fatVisual: pick([
+            "Striations everywhere; grainy texture dominates even relaxed posture.",
+            "The skin reads impossibly thin; separation looks engineered into place."
+          ], seed, 130),
+          fatImpact: pick(["It’s almost unfair—definition for days.", "Hard to stop staring at the detail."], seed, 131),
+        };
+      }
+
+      if (f === 2) {
+        if (lowM) {
+          return {
+            hook: pick(["Thin Shred", "Wiry Lean", "Dry Build"], seed, 140),
+            fatVisual: pick([
+              "Very lean, but limited volume reduces the ‘shredded’ effect.",
+              "Leanness shows as sharp outline more than deep muscle separation."
+            ], seed, 141),
+            fatImpact: pick(["Reads lean, not impressive.", "Definition is limited by low mass."], seed, 142),
+          };
+        }
+        if (borderlineM) {
+          return {
+            hook: pick(["Clean Shred", "Hard Lines", "Sharp Definition"], seed, 143),
+            fatVisual: pick([
+              "Clear separation in good light; the look is sharp but still relatively light.",
+              "Harder outline and visible lines—definition is present, volume is modest."
+            ], seed, 144),
+            fatImpact: pick(["Borderline ‘shredded’—clean, sharp, and clearly lean.", "Looks satisfyingly defined."], seed, 145),
+          };
+        }
+        if (!bigM) {
+          return {
+            hook: pick(["Shredded", "Deep Cuts", "Hard Lean"], seed, 146),
+            fatVisual: pick([
+              "Deep separation across major groups; veins show easily.",
+              "Hard look; clean cuts with satisfying definition from most angles."
+            ], seed, 147),
+            fatImpact: pick(["A definition lover’s zone.", "Looks carved and intentional."], seed, 148),
+          };
+        }
+        if (!freakM) {
+          return {
+            hook: pick(["Stage-Like Shred", "3D Detail", "Carved Mass"], seed, 149),
+            fatVisual: pick([
+              "Big and shredded—separation reads 3D across shoulders, arms, and legs.",
+              "Diced look with thick muscle underneath; detail and mass hit at once."
+            ], seed, 150),
+            fatImpact: pick(["Addictive to look at if you like density + detail.", "The physique reads like a showcase."], seed, 151),
+          };
+        }
+        return {
+          hook: pick(["Hyperreal Shred", "Diced Freak", "Carved Freak"], seed, 152),
+          fatVisual: pick([
+            "Extreme separation; grainy texture starts to appear across the body—pure hyperreal detail.",
+            "Diced definition with freak density underneath; it looks rendered, not real."
+          ], seed, 153),
+          fatImpact: pick(["Definition obsession fuel.", "A spectacle of detail."], seed, 154),
+        };
+      }
+
+      if (f === 3) {
+        if (lowM) {
+          return {
+            hook: pick(["Lean Frame", "Light Ripped", "Dry Outline"], seed, 160),
+            fatVisual: pick([
+              "Lean outline with modest detail; limited muscle reduces separation.",
+              "Leanness shows more in waist tightness than deep cuts."
+            ], seed, 161),
+            fatImpact: pick(["Looks lean, not imposing.", "Definition limited by size."], seed, 162),
+          };
+        }
+        if (borderlineM) {
+          return {
+            hook: pick(["Ripped-ish", "Sharp Outline", "Lean & Tight"], seed, 163),
+            fatVisual: pick([
+              "Harder outline with visible lines; definition shows when you look for it.",
+              "Lean and tight—more ‘sharp’ than ‘thick.’"
+            ], seed, 164),
+            fatImpact: pick(["Clean and satisfying leanness.", "Looks intentionally dialed."], seed, 165),
+          };
+        }
+        if (!bigM) {
+          return {
+            hook: pick(["Ripped", "Hard Lean", "Lean & Hard"], seed, 166),
+            fatVisual: pick([
+              "Clear separation; veins appear; abs and lines show reliably.",
+              "Lean, hard look with visible definition in most lighting."
+            ], seed, 167),
+            fatImpact: pick(["Looks dialed-in.", "A clean, sharp physique."], seed, 168),
+          };
+        }
+        if (!freakM) {
+          return {
+            hook: pick(["Ripped Mass", "3D Ripped", "Hard Built"], seed, 169),
+            fatVisual: pick([
+              "Big and lean; clear separation across shoulders/chest/arms—size + cuts hit at once.",
+              "Thick muscle with a hard outline; everything looks tight and full."
+            ], seed, 170),
+            fatImpact: pick(["High-impact leanness.", "Very easy to admire."], seed, 171),
+          };
+        }
+        return {
+          hook: pick(["Ripped Freak", "Unreal Ripped", "Predator Lean"], seed, 172),
+          fatVisual: pick([
+            "Freak size with obvious definition; separation reads even when relaxed.",
+            "The silhouette alone looks unreal—then the detail hits."
+          ], seed, 173),
+          fatImpact: pick(["Outlier presence immediately.", "Looks like a myth wearing a physique."], seed, 174),
+        };
+      }
+
+      // HIGH BF (granular + ambiguity-aware)
+      if (f >= 7) {
+        const bucket = (m <= 3) ? 0 : (m <= 6) ? 1 : (m <= 9) ? 2 : 3;
+
+        const MASS_ADJ = [
+          "severely under-framed","under-framed","light-framed","baseline-framed",
+          "trained","built","thick","powerful","bodybuilder-big","pro-huge",
+          "massive","freakish","impossible","engineered","kaiju","titanic"
+        ];
+        const massAdj = MASS_ADJ[m] || "built";
+
+        const HOOKS = {
+          7: [["Soft & Underbuilt","Bulking Softness","Full but Under-Framed"],["Husky Build","Thick & Soft","Strong-Soft Frame"],["Offseason Fullness","Power Bulk","Mass Phase"],["Heavyweight Bulk","Superheavy Fullness","Wall of Mass"]],
+          8: [["Soft & Underbuilt","Soft-Dominant","Round & Deconditioned"],["Husky Build","Strongfat","Stocky Power"],["Offseason Mass","Powerbulk","Mass-Forward"],["Heavyweight Bulk","Moving Wall","Superheavy Mass"]],
+          9: [["Adiposity-Dominant","Soft-Dominant Frame","Heavy & Underbuilt"],["Strongfat","Heavy Power Frame","Thick-Set Strength"],["Powerbulk","Superheavy Bulk","Offseason Heavyweight"],["Superheavy Bulk","Behemoth Bulk","Mass Statement"]],
+          10:[["Deconditioned Heavy","Roundness Dominates","Obscured Structure"],["Heavy Power Frame","Tanky Build","Thick Underlayer"],["Offseason Monster","Monster Bulk","Mass Over Detail"],["Behemoth Bulk","Colossal Bulk","Kaiju Bulk"]],
+          11:[["Mobility-Limited Mass","Extreme Heavy","Overwhelming Volume"],["Extreme Heavyweight","Massive Frame","Overwhelming Heavyweight"],["Titanic Bulk","Colossal Mass","Unreadable Bulk"],["Colossal Mass","Mythic Bulk","Titan-Weight"]]
         };
 
-        const SpectrumViewer = ({ results, tiers, accentColor, activeMetric }) => {
-            const [page, setPage] = useState(0); 
-            
-            const muscleList = useMemo(() => {
-                if (activeMetric === 'allo') return tiers.muscle.map(t => ({ label: t.label, val: t.allo }));
-                return tiers.muscle.map(t => ({ label: t.label, val: t.ffmi }));
-            }, [tiers, activeMetric]);
+        const DIST = {
+          7:["edges soften and the waist thickens; fullness replaces sharp lines","bulk-phase softness smooths most cuts; the look turns rounder","fuller silhouette with softened edges; separation fades quickly"],
+          8:["softened edges and a thicker midsection blur most definition","a soft layer smooths cuts; the silhouette reads rounder and heavier","softness dominates the torso; lines fade unless the lighting is perfect"],
+          9:["rounder midsection and softer chest/arms push the silhouette toward heavy-set","waist thickens and lines fade; volume drives the overall shape","softness dominates most landmarks; definition becomes hard to spot"],
+          10:["central mass dominates and the silhouette becomes blockier and heavier","roundness overwhelms most landmarks; definition is largely lost","the outline is driven by volume; structure is difficult to read"],
+          11:["scale overwhelms the silhouette; detail disappears almost entirely","extreme central mass dominates; structure is heavily obscured","volume becomes the only story; definition is absent"]
+        };
 
-            const fatList = useMemo(() => tiers.fat.map(t => ({ label: t.l, val: t.r })), [tiers]);
-            const currentMuscleVal = activeMetric === 'allo' ? results.allo : (activeMetric === 'norm' ? results.norm : results.classic);
-            const currentMuscleTitle = activeMetric === 'allo' ? 'Allometric' : (activeMetric === 'norm' ? 'nFFMI' : 'FFMI');
+        const READ = (fatIdx, muscleBucket) => {
+          const byFat = {
+            7: [
+              ["Muscular landmarks rarely show; softness dominates the read.","Definition is minimal; the body reads soft first."],
+              ["Some structure exists underneath, but cuts are softened.","A thicker build where muscle is implied more than shown."],
+              ["Muscle structure still reads; it’s fullness-first, not detail-first.","Thickness dominates; the frame stays clearly powerful."],
+              ["Heavyweight bulk—structure is obvious even with softened detail.","Even without cuts, the size reads immediately."]
+            ],
+            8: [
+              ["Structure is muted; definition is minimal.","Softness overwhelms most shape cues."],
+              ["Shoulder/upper-back structure may show, but definition stays muted.","Reads sturdy and thick, not sharp."],
+              ["Thickness dominates; definition is secondary to size.","The build reads powerful even through softness."],
+              ["A moving wall of thickness; definition becomes optional.","The silhouette does the talking."]
+            ],
+            9: [
+              ["Adiposity dominates; musculature is hard to identify.","Roundness becomes the main read."],
+              ["Strength reads, but composition is soft and details are blurred.","A ‘strong-soft’ look where size doesn’t equal definition."],
+              ["Mass wins; detail is muted and composition starts to blur.","It’s harder to tell what’s muscle vs fat—scale dominates."],
+              ["Superheavy bulk; composition blurs and the silhouette is the statement.","Thickness replaces detail entirely."]
+            ],
+            10: [
+              ["Structure is largely obscured; roundness dominates the read.","Definition is essentially gone."],
+              ["Power frame under heavy softness; definition is largely erased.","The silhouette reads heavy and blocky."],
+              ["Composition gets hard to parse; scale and thickness dominate.","Not lean, but undeniably enormous."],
+              ["Behemoth bulk; composition is unreadable—scale wins completely.","Detail is erased by sheer volume."]
+            ],
+            11: [
+              ["Structure is overwhelmed; the frame reads purely heavy.","Volume dominates everything."],
+              ["Extreme heavyweight look; structure exists underneath but is hard to parse.","Mass obscures most details."],
+              ["Composition becomes unreadable; only mass remains.","At this scale, detail stops mattering."],
+              ["Colossal mass; detail is erased by volume—only presence remains.","Beyond composition; it’s just scale."]
+            ]
+          };
+          const pool = (byFat[fatIdx] && byFat[fatIdx][muscleBucket]) ? byFat[fatIdx][muscleBucket] : ["Softness dominates the read."];
+          return pick(pool, seed, 920 + fatIdx * 10 + muscleBucket);
+        };
 
-            const touchStart = useRef(null);
-            const touchEnd = useRef(null);
-            const onTouchStart = (e) => { touchEnd.current = null; touchStart.current = e.targetTouches[0].clientX; };
-            const onTouchMove = (e) => { touchEnd.current = e.targetTouches[0].clientX; };
-            const onTouchEnd = () => {
-                if (!touchStart.current || !touchEnd.current) return;
-                const dist = touchStart.current - touchEnd.current;
-                if (dist > 50) setPage(1); 
-                if (dist < -50) setPage(0);
-            };
+        const IMPACTS = {
+          7: [
+            ["Fullness dominates definition.","Softness smooths most detail.","A bulk-phase read: volume first."],
+            ["Reads sturdy and thick.","Strength is believable without cuts.","Solid presence, low detail."],
+            ["Size-first presence; detail is secondary.","Mass wins the silhouette.","A classic powerbulk vibe."],
+            ["The silhouette is the statement.","Not lean, but unmistakably huge.","Scale does the talking."]
+          ],
+          8: [
+            ["Roundness overwhelms structure.","Softness dominates impression.","Definition is hard to find."],
+            ["Reads strong even without cuts.","Thick-set power, muted detail.","Sturdy, heavy presence."],
+            ["Mass-forward; detail is optional.","Size dominates the room.","Powerbulk energy."],
+            ["Only scale matters here.","A moving wall of mass.","Presence overwhelms detail."]
+          ],
+          9: [
+            ["Adiposity dominates the read.","Softness overwhelms structure.","Detail is largely masked."],
+            ["Strong-soft: power without definition.","Reads capable, not cut.","Thickness over lines."],
+            ["Scale starts to overpower composition.","Mass wins; detail fades.","It reads like offseason heavyweight."],
+            ["Composition becomes secondary to size.","The silhouette is the whole story.","Not lean—still massive."]
+          ],
+          10: [
+            ["Roundness dominates the read.","Structure is obscured.","Definition is essentially gone."],
+            ["Heavy power frame, low detail.","Reads tanky more than defined.","Strength is implied, cuts are erased."],
+            ["Composition gets hard to parse; scale wins.","Not lean, but undeniably enormous.","Mass overwhelms detail."],
+            ["Behemoth bulk: only scale matters.","Composition is irrelevant—presence wins.","A pure mass statement."]
+          ],
+          11: [
+            ["Volume overwhelms everything.","Structure disappears under mass.","Scale dominates impression."],
+            ["Extreme heavyweight presence.","Mass overwhelms detail.","Hard to read composition—heavy is the message."],
+            ["Only mass remains readable.","Beyond composition; scale wins.","Titanic bulk presence."],
+            ["Colossal mass: detail erased.","Not comparable—only reaction.","Presence overwhelms everything."]
+          ]
+        };
+
+        const hook = pick(HOOKS[f]?.[bucket] || ["Heavy"], seed, 900);
+        const dist = pick(DIST[f] || ["softness dominates the outline"], seed, 910);
+        const read = READ(f, bucket);
+        const impact = pick(IMPACTS[f]?.[bucket] || ["Scale dominates."], seed, 930);
+
+        const introTemplates = [
+          `A ${massAdj} build under heavy softness—${dist}.`,
+          `A ${massAdj} frame carrying significant fullness—${dist}.`,
+          `A ${massAdj} silhouette where volume dominates—${dist}.`
+        ];
+
+        const intro = pick(introTemplates, seed, 940);
+
+        const ambiguityTag =
+          (f >= 10 && m >= 7)
+            ? pick([
+                "Composition becomes hard to judge; only scale remains obvious.",
+                "At this combo, visual body composition estimates stop being reliable.",
+                "It’s a ‘mass-first’ read where detail no longer tells the story."
+              ], seed, 950)
+            : "";
+
+        return { hook, fatVisual: [intro, read, ambiguityTag].filter(Boolean).join(" ").trim(), fatImpact: impact };
+      }
+
+      return null;
+    };
+
+    const makeHook = (m, f, seed) => {
+      const o = conditioningOverride(m, f, seed);
+      if (o?.hook) return o.hook;
+      return `${MUSCLE_COPY[m]?.short ?? "Unknown"} • ${FAT_COPY[f]?.short ?? "unknown"}`;
+    };
+
+    const generateProfile = (muscleIdx, fatIdx) => {
+      const seed = hashSeed(muscleIdx, fatIdx);
+      const m = MUSCLE_COPY[muscleIdx] || MUSCLE_COPY[3];
+      const f = FAT_COPY[fatIdx] || FAT_COPY[6];
+      const o = conditioningOverride(muscleIdx, fatIdx, seed);
+
+      const hook = makeHook(muscleIdx, fatIdx, seed);
+
+      const muscleVisual = pick(m.visual, seed, 10);
+      const muscleImpact = pick(m.impact, seed, 20);
+      const fatVisual = o?.fatVisual ? o.fatVisual : pick(f.visual, seed, 30);
+      const fatImpact = o?.fatImpact ? o.fatImpact : pick(f.impact, seed, 40);
+
+      const admirationAdd =
+        (muscleIdx >= 6 && fatIdx <= 6)
+          ? pick([
+              "The proportions read powerful and intentional.",
+              "It’s the kind of build your eye keeps coming back to.",
+              "A physique that’s easy to appreciate from every angle."
+            ], seed, 500)
+          : "";
+
+      const obsessionAdd =
+        (muscleIdx >= 6 && fatIdx <= 3)
+          ? pick([
+              "The detail feels almost too clean—like it was drawn in.",
+              "Definition has that ‘high-resolution’ look.",
+              "It’s a texture-and-separation kind of physique."
+            ], seed, 600)
+          : "";
+
+      const visual = [muscleVisual, fatVisual, obsessionAdd].filter(Boolean).join(" ").trim();
+      const impact = [muscleImpact, fatImpact, admirationAdd].filter(Boolean).join(" ").trim();
+
+      return { hook, visual, impact };
+    };
+
+    // --------------------
+    // SUB-COMPONENTS
+    // --------------------
+    const SpectrumList = ({ tiers, currentVal, accentColor }) => (
+      <div className="w-1/2 flex-shrink-0 px-6 max-h-[350px] overflow-y-auto no-scrollbar py-6 overscroll-contain">
+        <div className="relative pl-4 space-y-2">
+          <div className="absolute left-[6px] top-2 bottom-2 w-px bg-gradient-to-b from-transparent via-white/20 to-transparent z-0"></div>
+
+          {tiers.map((tier, i) => {
+            const [min, max] = tier.val;
+            const isActive = currentVal >= min && currentVal < max;
+
+            let progress = 0;
+            if (currentVal >= max) progress = 100;
+            else if (currentVal > min) progress = ((currentVal - min) / (max - min)) * 100;
 
             return (
-                <div className="rounded-3xl relative overflow-hidden backdrop-blur-xl border border-white/5 bg-slate-900/40 shadow-2xl mt-4" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
-                    {/* FIXED HEADER: Tabs now share space evenly (50/50) and fill the box */}
-                    <div className="flex p-2 gap-2 border-b border-white/5">
-                        <button
-                            onClick={() => setPage(0)}
-                            className={`flex-1 py-3 rounded-2xl flex items-center justify-center gap-2 transition-all ${page===0 ? 'bg-white/10 shadow-lg' : 'hover:bg-white/5 text-slate-500'}`}
-                        >
-                            <Icon path={ICONS.Muscle} size={14} style={page===0 ? {color:accentColor} : {}} />
-                            <span className={`text-[10px] font-bold uppercase ${page===0 ? 'text-white' : 'text-slate-500'}`}>{currentMuscleTitle}</span>
-                        </button>
-                        <button
-                            onClick={() => setPage(1)}
-                            className={`flex-1 py-3 rounded-2xl flex items-center justify-center gap-2 transition-all ${page===1 ? 'bg-white/10 shadow-lg' : 'hover:bg-white/5 text-slate-500'}`}
-                        >
-                            <Icon path={ICONS.Drop} size={14} style={page===1 ? {color:accentColor} : {}} />
-                            <span className={`text-[10px] font-bold uppercase ${page===1 ? 'text-white' : 'text-slate-500'}`}>Body Fat</span>
-                        </button>
-                    </div>
+              <div key={i} className="relative group transition-all duration-300">
+                <div
+                  className={`absolute left-[-13px] top-3.5 w-[7px] h-[7px] rounded-full z-10 border transition-colors duration-300 ${isActive ? 'bg-black border-white scale-125' : 'bg-slate-900 border-white/20'}`}
+                  style={isActive ? { borderColor: accentColor, backgroundColor: accentColor } : {}}
+                ></div>
 
-                    <div className="overflow-hidden relative w-full">
-                        <div className="flex transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ transform: `translateX(-${page * 50}%)`, width: '200%' }}>
-                            <SpectrumList tiers={muscleList} currentVal={currentMuscleVal} accentColor={accentColor} formatVal={(v) => v.toFixed(1)} />
-                            <SpectrumList tiers={fatList} currentVal={results.fatVal} accentColor={accentColor} formatVal={(v) => v.toFixed(1) + '%'} />
-                        </div>
+                <div
+                  className={`relative rounded-r-lg border-l-2 pl-3 pr-3 py-2 transition-all duration-300 ${isActive ? 'bg-gradient-to-r from-white/10 to-transparent border-white' : 'border-transparent opacity-40 hover:opacity-70'}`}
+                  style={isActive ? { borderColor: accentColor } : {}}
+                >
+                  <div className="flex justify-between items-center relative z-10">
+                    <span className={`text-[11px] font-bold uppercase ${isActive ? 'text-white' : 'text-slate-400'}`}>{tier.label}</span>
+                    <span className="text-[9px] font-mono text-slate-500">{min}-{max}</span>
+                  </div>
+
+                  {isActive && (
+                    <div className="mt-2 mb-1">
+                      <div className="h-1 w-full bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-1000 ease-out shadow-[0_0_10px_currentColor]"
+                          style={{ width: `${progress}%`, backgroundColor: accentColor, color: accentColor }}
+                        />
+                      </div>
                     </div>
+                  )}
                 </div>
+              </div>
             );
+          })}
+        </div>
+      </div>
+    );
+
+    const SpectrumViewer = ({ results, tiers, accentColor, activeMetric }) => {
+      const [page, setPage] = useState(0);
+
+      const muscleList = useMemo(() => (
+        tiers.muscle.map(t => ({ label: t.label, val: t.ffmi }))
+      ), [tiers]);
+
+      const fatList = useMemo(() => tiers.fat.map(t => ({ label: t.l, val: t.r })), [tiers]);
+
+      const currentMuscleVal = activeMetric === 'norm' ? results.norm : results.classic;
+      const currentMuscleTitle = activeMetric === 'norm' ? 'nFFMI' : 'FFMI';
+
+      const touchStart = useRef(null);
+      const touchEnd = useRef(null);
+
+      const onTouchStart = (e) => { touchEnd.current = null; touchStart.current = e.targetTouches[0].clientX; };
+      const onTouchMove = (e) => { touchEnd.current = e.targetTouches[0].clientX; };
+      const onTouchEnd = () => {
+        if (!touchStart.current || !touchEnd.current) return;
+        const dist = touchStart.current - touchEnd.current;
+        if (dist > 50) setPage(1);
+        if (dist < -50) setPage(0);
+      };
+
+      return (
+        <div
+          className="rounded-3xl relative overflow-hidden backdrop-blur-xl border border-white/5 bg-slate-900/40 shadow-2xl mt-4"
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+        >
+          <div className="w-full p-2 border-b border-white/5">
+            <div className="flex w-full gap-2">
+              <button
+                onClick={() => setPage(0)}
+                className={`flex-1 h-10 rounded-xl text-[10px] font-bold uppercase transition-all
+                            flex items-center justify-center gap-2 leading-none
+                            ${page === 0 ? 'bg-white text-black' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}
+              >
+                <Icon path={ICONS.Muscle} size={14} />
+                <span>{currentMuscleTitle}</span>
+              </button>
+
+              <button
+                onClick={() => setPage(1)}
+                className={`flex-1 h-10 rounded-xl text-[10px] font-bold uppercase transition-all
+                            flex items-center justify-center gap-2 leading-none
+                            ${page === 1 ? 'bg-white text-black' : 'bg-slate-800 text-slate-400 border border-slate-700'}`}
+              >
+                <Icon path={ICONS.Drop} size={14} />
+                <span>Body Fat</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-hidden relative w-full">
+            <div
+              className="flex transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              style={{ transform: `translateX(-${page * 50}%)`, width: '200%' }}
+            >
+              <SpectrumList tiers={muscleList} currentVal={currentMuscleVal} accentColor={accentColor} />
+              <SpectrumList tiers={fatList} currentVal={results.fatVal} accentColor={accentColor} />
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // --------------------
+    // COLOR DISK
+    // --------------------
+    const ColorDisk = ({ hue, setHue, sat, setSat, lum, setLum }) => {
+      const diskRef = useRef(null);
+      const [isDragging, setIsDragging] = useState(false);
+
+      const handleMove = (clientX, clientY) => {
+        if (!diskRef.current) return;
+        const rect = diskRef.current.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        let angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+        if (angle < 0) angle += 360;
+        setHue(Math.round(angle));
+        setSat(Math.round(Math.min(Math.sqrt(dx * dx + dy * dy), rect.width / 2) / (rect.width / 2) * 100));
+      };
+
+      const start = (e) => {
+        setIsDragging(true);
+        const t = e.touches ? e.touches[0] : e;
+        handleMove(t.clientX, t.clientY);
+      };
+
+      useEffect(() => {
+        const move = (e) => {
+          if (!isDragging) return;
+          const t = e.touches ? e.touches[0] : e;
+          handleMove(t.clientX, t.clientY);
         };
+        const end = () => setIsDragging(false);
 
-        // --- DATA LOGIC ---
-        const generateProfile = (m, f) => {
-            const MATRIX_TITLES = [
-                ["Clinical Case", "Near Death", "Severely Wasted", "Skeleton", "Skin & Bones", "Fragile", "Very Frail", "Underweight", "Fatigued", "Bedridden", "Critical Mass", "System Failure"],
-                ["Medical Concern", "Very Underweight", "Wasted", "Very Thin", "Frail", "Delicate", "Weak", "Soft & Thin", "Skinny Fat", "Sedentary", "Atrophic", "Unhealthy"],
-                ["Underweight", "Runner's Build", "Very Slim", "Thin", "Slender", "Light Build", "Soft Slim", "Skinny Fat", "Untrained", "Soft", "Weight Warning", "Structural Risk"],
-                ["Marathoner", "Endurance", "Lean", "Slim Athletic", "Average", "Regular", "Civilian", "Dad Bod", "Soft", "Chubby", "Overweight", "High Risk"],
-                ["Triathlete", "Defined", "Ottermode", "Swimmer", "Fit", "Active", "Weekend Warrior", "Soft Active", "Husky", "Stocky", "Heavy Set", "Round"],
-                ["Calisthenics", "Gymnast", "Rock Climber", "Surfer", "Athletic", "Gym Goer", "Recreational", "Bulking", "Bear Mode", "Power Gut", "Big Guy", "Massive"],
-                ["Fighter", "Boxer", "MMA", "Sprinter", "Sporty", "Lifter", "Beach Body", "Bouncer", "Power Bear", "Strongfat", "Bulky", "Tank"],
-                ["Bruce Lee", "Shredded", "Fitness Model", "Aesthetic", "Physique", "Bodybuilder", "Advanced", "Rugby Pro", "Strongman", "Powerlifter", "Fridge", "Dozer"],
-                ["Anatomy Chart", "Sliced", "Cover Model", "Golden Era", "Classic", "Peak Natty", "Elite", "Off-Season", "Mass Mover", "Blocky", "The Wall", "Truck"],
-                ["Statue", "Grainy", "Pro Card", "Contender", "Enhanced", "Freak", "Monster", "Permabulk", "Gorilla", "Bloat Lord", "Super Heavy", "Planet"],
-                ["Mutant", "Dried Out", "212 Pro", "Open Pro", "Mr Universe", "Olympian", "Mass Monster", "Bubble Gut", "Warped", "Giant", "Titan", "Colossus"],
-                ["Alien", "Xenomorph", "Predator", "Ronnie", "Mass God", "Hyper-Mass", "Walking House", "Kaiju", "Leviathan", "Mountain", "Tectonic", "Asteroid"],
-                ["Glitch", "Anomaly", "Error", "Cheat Code", "Hack", "Modded", "The Beast", "Abomination", "Terror", "Horror", "Nightmare", "Cataclysm"],
-                ["BIO-WEAPON", "EXPERIMENT", "LAB GROWN", "SYNTHETIC", "HYBRID", "CYBORG", "MECHA", "WAR MACHINE", "HULL BREACH", "REACTOR", "CORE MELTDOWN", "FALLOUT"],
-                ["GAMMA", "SMASH", "UNSTOPPABLE", "RAGE", "BERSERKER", "WORLD BREAKER", "JUGGERNAUT", "LEVIATHAN", "BEHEMOTH", "KAIJU KING", "GODZILLA", "APOCALYPSE"],
-                ["GOD", "DEMIGOD", "TITAN", "OLYMPIAN", "ETERNAL", "INFINITE", "OMEGA", "ALPHA", "BEGINNING", "END", "ALL", "SINGULARITY"]
-            ];
-            
-            const safeM = Math.min(m, MATRIX_TITLES.length - 1);
-            const safeF = Math.min(f, MATRIX_TITLES[0].length - 1);
+        if (isDragging) {
+          window.addEventListener('mousemove', move);
+          window.addEventListener('mouseup', end);
+          window.addEventListener('touchmove', move, { passive: false });
+          window.addEventListener('touchend', end);
+        }
 
-            const title = (MATRIX_TITLES[safeM] && MATRIX_TITLES[safeM][safeF]) ? MATRIX_TITLES[safeM][safeF] : "Unknown Entity";
-            
-            let v = "", i = "";
-            if (m < 3) { v = "Lacking structural mass."; i = "Focus on building a base."; }
-            else if (m < 6) { v = "Standard human architecture."; i = "Functional baseline."; }
-            else if (m < 9) { v = "Distinct muscular separation."; i = "Physically imposing."; }
-            else if (m < 12) { v = "Exaggerated proportions."; i = "Turns heads instantly."; }
-            else { v = "Defies biological limits."; i = "Mythological presence."; }
-
-            return { hook: title, visual: v, impact: i };
+        return () => {
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', end);
+          window.removeEventListener('touchmove', move);
+          window.removeEventListener('touchend', end);
         };
+      }, [isDragging]);
 
-        const ColorDisk = ({ hue, setHue, sat, setSat, lum, setLum }) => {
-            const diskRef = useRef(null);
-            const [isDragging, setIsDragging] = useState(false);
-            const handleMove = (clientX, clientY) => {
-                if (!diskRef.current) return;
-                const rect = diskRef.current.getBoundingClientRect();
-                const dx = clientX - (rect.left + rect.width / 2);
-                const dy = clientY - (rect.top + rect.height / 2);
-                let angle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
-                if (angle < 0) angle += 360;
-                setHue(Math.round(angle));
-                setSat(Math.round(Math.min(Math.sqrt(dx*dx + dy*dy), rect.width/2) / (rect.width/2) * 100));
-            };
-            const start = (e) => { setIsDragging(true); const t = e.touches ? e.touches[0] : e; handleMove(t.clientX, t.clientY); };
-            useEffect(() => {
-                const move = (e) => { if (isDragging) { const t = e.touches ? e.touches[0] : e; handleMove(t.clientX, t.clientY); } };
-                const end = () => setIsDragging(false);
-                if (isDragging) { window.addEventListener('mousemove', move); window.addEventListener('mouseup', end); window.addEventListener('touchmove', move, {passive:false}); window.addEventListener('touchend', end); }
-                return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', end); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end); };
-            }, [isDragging]);
+      const radius = (sat / 100) * 50;
+      const angleRad = (hue - 90) * (Math.PI / 180);
+      const top = 50 + (radius * Math.sin(angleRad));
+      const left = 50 + (radius * Math.cos(angleRad));
 
-            const radius = (sat / 100) * 50; 
-            const angleRad = (hue - 90) * (Math.PI / 180); 
-            const top = 50 + (radius * Math.sin(angleRad));
-            const left = 50 + (radius * Math.cos(angleRad));
+      return (
+        <div className="flex flex-col items-center gap-6 py-2 touch-none">
+          <div
+            ref={diskRef}
+            className="w-64 h-64 rounded-full relative shadow-2xl cursor-pointer border-4 border-white/10"
+            onMouseDown={start}
+            onTouchStart={start}
+          >
+            <div className="absolute inset-0 rounded-full" style={{ background: 'conic-gradient(from 0deg, red, yellow, lime, cyan, blue, magenta, red)' }} />
+            <div className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, #808080 0%, transparent 100%)' }} />
+            <div
+              className="absolute inset-0 rounded-full pointer-events-none"
+              style={{
+                backgroundColor: lum < 50 ? 'black' : 'white',
+                opacity: Math.abs(50 - lum) / 50,
+                mixBlendMode: lum < 50 ? 'multiply' : 'screen'
+              }}
+            />
+            <div
+              className="absolute w-6 h-6 rounded-full border-2 border-white shadow-xl -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ top: `${top}%`, left: `${left}%`, backgroundColor: hslToHex(hue, sat, lum) }}
+            />
+          </div>
 
-            return (
-                <div className="flex flex-col items-center gap-6 py-2 touch-none">
-                    <div ref={diskRef} className="w-64 h-64 rounded-full relative shadow-2xl cursor-pointer border-4 border-white/10" onMouseDown={start} onTouchStart={start}>
-                        <div className="absolute inset-0 rounded-full" style={{ background: 'conic-gradient(from 0deg, red, yellow, lime, cyan, blue, magenta, red)' }} />
-                        <div className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, #808080 0%, transparent 100%)' }} />
-                        <div className="absolute inset-0 rounded-full pointer-events-none" style={{ backgroundColor: lum < 50 ? 'black' : 'white', opacity: Math.abs(50 - lum) / 50, mixBlendMode: lum < 50 ? 'multiply' : 'screen' }} />
-                        <div className="absolute w-6 h-6 rounded-full border-2 border-white shadow-xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ top: `${top}%`, left: `${left}%`, backgroundColor: hslToHex(hue, sat, lum) }} />
+          <div className="w-64">
+            <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase mb-2">
+              <span>Dark</span><span>Brightness</span><span>Light</span>
+            </div>
+            <input type="range" min="0" max="100" value={lum} onChange={(e) => setLum(parseInt(e.target.value))} />
+          </div>
+        </div>
+      );
+    };
+
+    // --------------------
+    // APP
+    // --------------------
+    const App = () => {
+      const [showPalette, setShowPalette] = useState(false);
+      const [showHelp, setShowHelp] = useState(false);
+
+      const [hue, setHue] = useState(210);
+      const [sat, setSat] = useState(100);
+      const [lum, setLum] = useState(50);
+
+      const [unitSystem, setUnitSystem] = useState('metric');
+      const [gender, setGender] = useState('male');
+      const [mode, setMode] = useState('analyze');
+
+      const [weight, setWeight] = useState('85');
+      const [heightCm, setHeightCm] = useState('180');
+      const [heightFt, setHeightFt] = useState('5');
+      const [heightIn, setHeightIn] = useState('11');
+      const [bodyFat, setBodyFat] = useState('15');
+
+      const [targetMetric, setTargetMetric] = useState('classic'); // classic <-> norm only
+      const [targetValue, setTargetValue] = useState('22');
+
+      // Default to nFFMI view
+      const [activeSpectrumMetric, setActiveSpectrumMetric] = useState('norm'); // 'classic' | 'norm'
+
+      useEffect(() => {
+        const saved = localStorage.getItem('titanV17');
+        if (!saved) return;
+        try {
+          const p = JSON.parse(saved);
+          setHue(p.h); setSat(p.s); setLum(p.l);
+          setUnitSystem(p.u); setGender(p.g);
+          setWeight(p.w); setHeightCm(p.cm);
+          setBodyFat(p.bf);
+          if (p.m === 'classic' || p.m === 'norm') setActiveSpectrumMetric(p.m);
+        } catch (e) {}
+      }, []);
+
+      useEffect(() => {
+        localStorage.setItem('titanV17', JSON.stringify({
+          h: hue, s: sat, l: lum,
+          u: unitSystem, g: gender,
+          w: weight, cm: heightCm, bf: bodyFat,
+          m: activeSpectrumMetric
+        }));
+      }, [hue, sat, lum, unitSystem, gender, weight, heightCm, bodyFat, activeSpectrumMetric]);
+
+      const accentColor = useMemo(() => hslToHex(hue, sat, lum), [hue, sat, lum]);
+      const contrastText = useMemo(() => getContrastColor(accentColor), [accentColor]);
+
+      const parseVal = (v) => {
+        const p = parseFloat(v);
+        return isNaN(p) ? 0 : p;
+      };
+
+      const handleUnitChange = (sys) => {
+        if (sys === unitSystem) return;
+
+        const w = parseFloat(weight);
+        if (!isNaN(w)) setWeight(sys === 'imperial' ? (w * 2.20462).toFixed(1) : (w / 2.20462).toFixed(1));
+
+        if (sys === 'imperial') {
+          const cm = parseFloat(heightCm);
+          if (!isNaN(cm)) {
+            const inches = cm / 2.54;
+            setHeightFt(String(Math.floor(inches / 12)));
+            setHeightIn(String(Math.round(inches % 12)));
+          }
+        } else {
+          const ft = parseFloat(heightFt);
+          const inc = parseFloat(heightIn);
+          if (!isNaN(ft)) {
+            const totalIn = ft * 12 + (isNaN(inc) ? 0 : inc);
+            setHeightCm(String(Math.round(totalIn * 2.54)));
+          }
+        }
+
+        setUnitSystem(sys);
+      };
+
+      const toggleTargetMetric = () => {
+        setTargetMetric(prev => (prev === 'classic' ? 'norm' : 'classic'));
+      };
+
+      // --------------------
+      // CONFIG: TIERS (FFMI + nFFMI only)
+      // --------------------
+      const config = useMemo(() => {
+        const labels = [
+          'Severely Atrophied', 'Atrophied', 'Frail', 'Average', 'Recreational',
+          'Intermediate', 'Advanced', 'Elite Natty / Enhanced', 'Amateur Bodybuilder',
+          'Pro Bodybuilder', 'Elite Bodybuilder', 'Genetic Freak', 'Genetic Mutant',
+          'Lab Monster', 'Hulk', 'Titan'
+        ];
+
+        const mBase = [0, 14, 16, 17.5, 19.5, 21.5, 23, 24.5, 26.5, 29, 33, 38, 45, 55, 70, 90, 999];
+        const fBase = mBase.map(v => (v === 0 || v === 999) ? v : parseFloat((v * 0.85).toFixed(1)));
+        const buildTiers = (base) => labels.map((l, i) => ({ label: l, ffmi: [base[i], base[i + 1]] }));
+
+        const fatLabels = [
+          'Desiccated', 'Striated', 'Shredded', 'Ripped', 'Cut', 'Defined',
+          'Lean', 'Off-Season', 'Soft', 'Overweight', 'Obese', 'Severely Obese'
+        ];
+
+        const mFatRanges = [
+          [0, 2], [2, 4], [4, 6], [6, 8], [8, 10], [10, 12],
+          [12, 15], [15, 18], [18, 25], [25, 35], [35, 45], [45, 100]
+        ];
+
+        const fFatRanges = [
+          [0, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20],
+          [20, 23], [23, 26], [26, 33], [33, 43], [43, 53], [53, 100]
+        ];
+
+        const buildFat = (ranges) => fatLabels.map((l, i) => ({ l, r: ranges[i] }));
+
+        return {
+          male: { muscle: buildTiers(mBase), fat: buildFat(mFatRanges) },
+          female: { muscle: buildTiers(fBase), fat: buildFat(fFatRanges) }
+        };
+      }, []);
+
+      // --------------------
+      // CORE CALCULATION (FFMI + nFFMI)
+      // --------------------
+      const results = useMemo(() => {
+        const h_m =
+          unitSystem === 'imperial'
+            ? (parseVal(heightFt) * 12 + parseVal(heightIn)) * 0.0254
+            : parseVal(heightCm) / 100;
+
+        const bf_dec = clamp(parseVal(bodyFat) / 100, 0, 0.99);
+        if (h_m <= 0) return null;
+
+        let finalWeightKg = 0;
+        let finalLBM = 0;
+        let classic = 0, norm = 0;
+
+        if (mode === 'analyze') {
+          const w_kg = unitSystem === 'imperial' ? parseVal(weight) / 2.20462 : parseVal(weight);
+          finalWeightKg = w_kg;
+          finalLBM = w_kg * (1 - bf_dec);
+
+          classic = finalLBM / (h_m * h_m);
+          norm = classic + 6.1 * (1.8 - h_m);
+        } else {
+          const tVal = parseVal(targetValue);
+
+          if (targetMetric === 'classic') finalLBM = tVal * (h_m * h_m);
+          else finalLBM = (tVal - 6.1 * (1.8 - h_m)) * (h_m * h_m);
+
+          finalWeightKg = finalLBM / (1 - bf_dec);
+
+          classic = finalLBM / (h_m * h_m);
+          norm = classic + 6.1 * (1.8 - h_m);
+        }
+
+        const tiers = gender === 'female' ? config.female : config.male;
+
+        const muscleValue = activeSpectrumMetric === 'norm' ? norm : classic;
+        let muscleIdx = tiers.muscle.findIndex(t => muscleValue >= t.ffmi[0] && muscleValue < t.ffmi[1]);
+        const finalMuscleIdx = muscleIdx === -1 ? (tiers.muscle.length - 1) : Math.max(0, muscleIdx);
+
+        const bfVal = clamp(parseVal(bodyFat), 0, 100);
+        const fatIdx = tiers.fat.findIndex(t => bfVal >= t.r[0] && bfVal < t.r[1]);
+        const finalFatIdx = fatIdx === -1 ? (tiers.fat.length - 1) : Math.max(0, fatIdx);
+
+        const lbmDisplay = unitSystem === 'imperial' ? finalLBM * 2.20462 : finalLBM;
+
+        return {
+          weightKg: finalWeightKg,
+          weightDisplay: unitSystem === 'imperial' ? finalWeightKg * 2.20462 : finalWeightKg,
+          lbmDisplay,
+          classic: isNaN(classic) ? 0 : classic,
+          norm: isNaN(norm) ? 0 : norm,
+          tierLabel: tiers.muscle[finalMuscleIdx].label,
+          fatLabel: tiers.fat[finalFatIdx].l,
+          muscleIdx: finalMuscleIdx,
+          fatIdx: finalFatIdx,
+          fatVal: bfVal
+        };
+      }, [
+        weight, heightCm, heightFt, heightIn, bodyFat,
+        targetValue, targetMetric, mode, unitSystem, gender,
+        config, activeSpectrumMetric
+      ]);
+
+      const profile = useMemo(() => results ? generateProfile(results.muscleIdx, results.fatIdx) : null, [results]);
+
+      const btnStyle = {
+        backgroundColor: accentColor,
+        color: contrastText,
+        boxShadow: `0 4px 15px -3px ${hexToRgba(accentColor, 0.4)}`
+      };
+
+      const activeTiers = gender === 'female' ? config.female : config.male;
+
+      return (
+        <div className="min-h-screen pb-20">
+          <div
+            className="fixed top-[-20%] left-1/2 -translate-x-1/2 w-[120%] aspect-square rounded-full opacity-10 pointer-events-none blur-3xl"
+            style={{ background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)` }}
+          />
+
+          <header className="px-6 pt-10 pb-6 border-b border-white/5 relative z-10 flex justify-between items-center">
+            <div className="flex items-center gap-2">
+              <Icon path={ICONS.Dna} style={{ color: accentColor }} size={24} />
+              <h1 className="text-xl font-bold tracking-tight">
+                Titan<span style={{ color: accentColor }}>Scale</span> <span className="text-[10px] text-slate-500 align-top">V17</span>
+              </h1>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowHelp(true)}
+                className="p-2 rounded-full bg-slate-900 border border-slate-700 text-slate-400 hover:text-white transition-colors"
+                aria-label="Help"
+                title="Help"
+              >
+                <Icon path={ICONS.Help} size={16} />
+              </button>
+
+              <button
+                onClick={() => setShowPalette(!showPalette)}
+                className="p-2 rounded-full bg-slate-900 border border-slate-700"
+                style={{ color: accentColor }}
+                aria-label="Color palette"
+                title="Color palette"
+              >
+                <div className="w-4 h-4 rounded-full" style={{ backgroundColor: accentColor }} />
+              </button>
+            </div>
+          </header>
+
+          {showHelp && (
+            <HelpModal onClose={() => setShowHelp(false)} accentColor={accentColor} />
+          )}
+
+          <div className={`overflow-hidden transition-all duration-300 ${showPalette ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div className="bg-slate-900/90 backdrop-blur border-b border-white/10 p-6">
+              <ColorDisk hue={hue} setHue={setHue} sat={sat} setSat={setSat} lum={lum} setLum={setLum} />
+            </div>
+          </div>
+
+          <main className="px-4 mt-6 relative z-10 max-w-lg mx-auto">
+            <div className="flex justify-between mb-6">
+              <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-800">
+                {['male', 'female'].map(g => (
+                  <button
+                    key={g}
+                    onClick={() => setGender(g)}
+                    className={`px-3 py-1 rounded text-[10px] uppercase font-bold transition-all ${gender === g ? '' : 'text-slate-500'}`}
+                    style={gender === g ? btnStyle : {}}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-800">
+                {['metric', 'imperial'].map(u => (
+                  <button
+                    key={u}
+                    onClick={() => handleUnitChange(u)}
+                    className={`px-3 py-1 rounded text-[10px] uppercase font-bold transition-all ${unitSystem === u ? '' : 'text-slate-500'}`}
+                    style={unitSystem === u ? btnStyle : {}}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex p-1 rounded-xl mb-8 border border-white/5 bg-slate-900/50">
+              <button
+                onClick={() => setMode('analyze')}
+                className={`flex-1 py-3 text-[10px] font-bold uppercase rounded-lg transition-all flex items-center justify-center gap-2 ${mode !== 'analyze' ? 'text-slate-500 hover:text-white' : ''}`}
+                style={mode === 'analyze' ? btnStyle : {}}
+              >
+                <Icon path={ICONS.Scale} size={14} /> Analyze Stats
+              </button>
+
+              <button
+                onClick={() => setMode('target')}
+                className={`flex-1 py-3 text-[10px] font-bold uppercase rounded-lg transition-all flex items-center justify-center gap-2 ${mode !== 'target' ? 'text-slate-500 hover:text-white' : ''}`}
+                style={mode === 'target' ? btnStyle : {}}
+              >
+                <Icon path={ICONS.Target} size={14} /> Target Weight
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 mb-8">
+              <div className="col-span-2">
+                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Height</label>
+
+                {unitSystem === 'metric' ? (
+                  <div className="relative">
+                    <input
+                      type="number"
+                      value={heightCm}
+                      onChange={e => setHeightCm(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 text-white font-mono text-lg outline-none focus:border-white/30"
+                    />
+                    <span className="absolute right-4 top-3.5 text-xs text-slate-500 font-bold">CM</span>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        type="number"
+                        value={heightFt}
+                        onChange={e => setHeightFt(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 font-mono text-lg"
+                      />
+                      <span className="absolute right-3 top-3.5 text-xs text-slate-500">FT</span>
                     </div>
-                    <div className="w-64">
-                        <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase mb-2">
-                            <span>Dark</span>
-                            <span>Brightness</span>
-                            <span>Light</span>
-                        </div>
-                        <input type="range" min="0" max="100" value={lum} onChange={(e) => setLum(parseInt(e.target.value))} />
+
+                    <div className="relative flex-1">
+                      <input
+                        type="number"
+                        value={heightIn}
+                        onChange={e => setHeightIn(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 font-mono text-lg"
+                      />
+                      <span className="absolute right-3 top-3.5 text-xs text-slate-500">IN</span>
                     </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="col-span-1">
+                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">
+                  {mode === 'analyze' ? 'Current Weight' : (targetMetric === 'classic' ? 'Target FFMI' : 'Target nFFMI')}
+                </label>
+
+                <div className="relative">
+                  <input
+                    type="number"
+                    value={mode === 'analyze' ? weight : targetValue}
+                    onChange={e => mode === 'analyze' ? setWeight(e.target.value) : setTargetValue(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 text-white font-mono text-lg outline-none focus:border-white/30"
+                  />
+
+                  {mode === 'analyze' ? (
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-500 font-bold">
+                      {unitSystem === 'metric' ? 'KG' : 'LBS'}
+                    </span>
+                  ) : (
+                    <button
+                      onClick={toggleTargetMetric}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
+                      title="Cycle target metric"
+                      aria-label="Cycle target metric"
+                    >
+                      <Icon path={ICONS.Cycle} size={16} />
+                    </button>
+                  )}
                 </div>
-            );
-        };
+              </div>
 
-        const App = () => {
-            const [showPalette, setShowPalette] = useState(false);
-            const [hue, setHue] = useState(210); const [sat, setSat] = useState(100); const [lum, setLum] = useState(50);
-            const [unitSystem, setUnitSystem] = useState('metric');
-            const [gender, setGender] = useState('male');
-            const [mode, setMode] = useState('analyze'); 
-            const [weight, setWeight] = useState('85');
-            const [heightCm, setHeightCm] = useState('180');
-            const [heightFt, setHeightFt] = useState('5'); const [heightIn, setHeightIn] = useState('11');
-            const [bodyFat, setBodyFat] = useState('15');
-            const [targetMetric, setTargetMetric] = useState('classic'); 
-            const [targetValue, setTargetValue] = useState('22');
-            const [activeSpectrumMetric, setActiveSpectrumMetric] = useState('allo');
+              <div className="col-span-1">
+                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Body Fat</label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    value={bodyFat}
+                    onChange={e => setBodyFat(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 text-white font-mono text-lg outline-none focus:border-white/30"
+                  />
+                  <span className="absolute right-4 top-3.5 text-xs text-slate-500 font-bold">%</span>
+                </div>
+              </div>
+            </div>
 
-            useEffect(() => {
-                const saved = localStorage.getItem('titanV13.1');
-                if (saved) {
-                    try { 
-                        const p = JSON.parse(saved); 
-                        setHue(p.h); setSat(p.s); setLum(p.l); setUnitSystem(p.u); setGender(p.g); 
-                        setWeight(p.w); setHeightCm(p.cm); setBodyFat(p.bf); 
-                    } catch(e){}
-                }
-            }, []);
-            
-            useEffect(() => { 
-                localStorage.setItem('titanV13.1', JSON.stringify({h:hue, s:sat, l:lum, u:unitSystem, g:gender, w:weight, cm:heightCm, bf:bodyFat})); 
-            }, [hue, sat, lum, unitSystem, gender, weight, heightCm, bodyFat]);
+            {results && profile && (
+              <div className="fade-slide-up space-y-4">
+                <div
+                  className="rounded-3xl p-6 relative overflow-hidden backdrop-blur-xl border-2 transition-colors"
+                  style={{
+                    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                    borderColor: accentColor,
+                    boxShadow: `0 8px 30px -10px ${hexToRgba(accentColor, 0.3)}`
+                  }}
+                >
+                  <div className="flex justify-between items-start mb-6 border-b border-white/10 pb-4">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1 block">
+                        {mode === 'analyze' ? 'Current Weight' : 'Required Weight'}
+                      </span>
 
-            const accentColor = useMemo(() => hslToHex(hue, sat, lum), [hue, sat, lum]);
-            const contrastText = useMemo(() => getContrastColor(accentColor), [accentColor]);
-            const parseVal = (v) => { const p = parseFloat(v); return isNaN(p) ? 0 : p; }
+                      <div className="flex items-baseline gap-2">
+                        <h2 className="text-5xl font-black italic">
+                          <CountUp end={results.weightDisplay} duration={650} decimals={1} />
+                        </h2>
+                        <span className="text-lg font-bold text-slate-500">{unitSystem === 'metric' ? 'kg' : 'lbs'}</span>
+                      </div>
 
-            const handleUnitChange = (sys) => {
-                if (sys === unitSystem) return;
-                const w = parseFloat(weight);
-                if (!isNaN(w)) setWeight(sys === 'imperial' ? (w * 2.20462).toFixed(1) : (w / 2.20462).toFixed(1));
-                if (sys === 'imperial') {
-                    const cm = parseFloat(heightCm);
-                    if (!isNaN(cm)) { const inches = cm / 2.54; setHeightFt(Math.floor(inches/12)); setHeightIn(Math.round(inches%12)); }
-                } else {
-                    const ft = parseFloat(heightFt), inc = parseFloat(heightIn);
-                    if (!isNaN(ft)) setHeightCm(((ft * 12 + (isNaN(inc)?0:inc)) * 2.54).toFixed(0));
-                }
-                setUnitSystem(sys);
-            };
-
-            const toggleTargetMetric = () => {
-                if (targetMetric === 'classic') setTargetMetric('norm');
-                else if (targetMetric === 'norm') setTargetMetric('allo');
-                else setTargetMetric('classic');
-            };
-
-            const config = useMemo(() => {
-                const labels = [
-                    'Severely Atrophied', 'Atrophied', 'Frail', 'Average', 'Recreational', 
-                    'Intermediate', 'Advanced', 'Elite Natty / Enhanced', 'Amateur Bodybuilder', 
-                    'Pro Bodybuilder', 'Elite Bodybuilder', 'Genetic Freak', 'Genetic Mutant', 
-                    'Lab Monster', 'Hulk', 'Titan'
-                ];
-
-                const mBase = [0, 14, 16, 17.5, 19.5, 21.5, 23, 24.5, 26.5, 29, 33, 38, 45, 55, 70, 90, 999];
-                const mAllo = mBase.map(v => v === 0 || v === 999 ? v : parseFloat((v * 0.85).toFixed(1)));
-
-                const fBase = mBase.map(v => v === 0 || v === 999 ? v : parseFloat((v * 0.85).toFixed(1)));
-                const fAllo = fBase.map(v => v === 0 || v === 999 ? v : parseFloat((v * 0.88).toFixed(1)));
-                
-                const buildTiers = (base, allo) => labels.map((l, i) => ({ label: l, ffmi: [base[i], base[i+1]], allo: [allo[i], allo[i+1]] }));
-                
-                const fatLabels = ['Dessiccated', 'Striated', 'Shredded', 'Ripped', 'Cut', 'Defined', 'Lean', 'Off-Season', 'Soft', 'Overweight', 'Obese', 'Severely Obese'];
-                const mFatRanges = [[0,2], [2,4], [4,6], [6,8], [8,10], [10,12], [12,15], [15,18], [18,25], [25,35], [35,45], [45,100]];
-                const fFatRanges = [[0,10], [10,12], [12,14], [14,16], [16,18], [18,20], [20,23], [23,26], [26,33], [33,43], [43,53], [53,100]];
-
-                const buildFat = (ranges) => fatLabels.map((l, i) => ({ l: l, r: ranges[i] }));
-
-                return {
-                    male: { muscle: buildTiers(mBase, mAllo), fat: buildFat(mFatRanges) },
-                    female: { muscle: buildTiers(fBase, fAllo), fat: buildFat(fFatRanges) }
-                };
-            }, []);
-
-            const results = useMemo(() => {
-                let h_m = unitSystem === 'imperial' ? (parseVal(heightFt)*12 + parseVal(heightIn)) * 0.0254 : parseVal(heightCm) / 100;
-                let bf_dec = parseVal(bodyFat) / 100;
-                const exponent = gender === 'male' ? 2.28 : 2.15;
-
-                if (h_m <= 0) return null;
-
-                let finalWeightKg = 0;
-                let finalLBM = 0;
-                let classic = 0, norm = 0, allo = 0;
-
-                if (mode === 'analyze') {
-                    let w_kg = unitSystem === 'imperial' ? parseVal(weight) / 2.20462 : parseVal(weight);
-                    finalWeightKg = w_kg;
-                    finalLBM = w_kg * (1 - bf_dec);
-                    classic = finalLBM / (h_m * h_m);
-                    norm = classic + 6.1 * (1.8 - h_m);
-                    allo = finalLBM / Math.pow(h_m, exponent);
-                } else {
-                    let tVal = parseVal(targetValue);
-                    if (targetMetric === 'classic') finalLBM = tVal * (h_m * h_m);
-                    else if (targetMetric === 'norm') finalLBM = (tVal - 6.1 * (1.8 - h_m)) * (h_m * h_m);
-                    else finalLBM = tVal * Math.pow(h_m, exponent);
-
-                    finalWeightKg = finalLBM / (1 - bf_dec);
-                    classic = finalLBM / (h_m * h_m);
-                    norm = classic + 6.1 * (1.8 - h_m);
-                    allo = finalLBM / Math.pow(h_m, exponent);
-                }
-
-                const tiers = gender === 'female' ? config.female : config.male;
-                let muscleIdx = 0;
-                
-                if (activeSpectrumMetric === 'allo') {
-                    muscleIdx = Math.max(0, tiers.muscle.findIndex(t => allo >= t.allo[0] && allo < t.allo[1]));
-                } else {
-                    muscleIdx = Math.max(0, tiers.muscle.findIndex(t => classic >= t.ffmi[0] && classic < t.ffmi[1]));
-                    if (activeSpectrumMetric === 'norm') {
-                        muscleIdx = Math.max(0, tiers.muscle.findIndex(t => norm >= t.ffmi[0] && norm < t.ffmi[1]));
-                    }
-                }
-                
-                const finalMuscleIdx = muscleIdx === -1 ? tiers.muscle.length - 1 : muscleIdx;
-                
-                const bfVal = parseVal(bodyFat);
-                const fatIdx = Math.max(0, tiers.fat.findIndex(t => bfVal >= t.r[0] && bfVal < t.r[1]));
-                const finalFatIdx = fatIdx === -1 ? tiers.fat.length - 1 : fatIdx;
-
-                const lbmDisplay = unitSystem === 'imperial' ? finalLBM * 2.20462 : finalLBM;
-
-                return {
-                    weightKg: finalWeightKg,
-                    weightDisplay: unitSystem === 'imperial' ? finalWeightKg * 2.20462 : finalWeightKg,
-                    lbmDisplay: lbmDisplay,
-                    classic: isNaN(classic) ? 0 : classic,
-                    norm: isNaN(norm) ? 0 : norm,
-                    allo: isNaN(allo) ? 0 : allo,
-                    tierLabel: tiers.muscle[finalMuscleIdx].label,
-                    fatLabel: tiers.fat[finalFatIdx].l,
-                    muscleIdx: finalMuscleIdx,
-                    fatIdx: finalFatIdx,
-                    fatVal: bfVal
-                };
-            }, [weight, heightCm, heightFt, heightIn, bodyFat, targetValue, targetMetric, mode, unitSystem, gender, config, activeSpectrumMetric]);
-
-            const profile = useMemo(() => results ? generateProfile(results.muscleIdx, results.fatIdx) : {}, [results]);
-            const btnStyle = { backgroundColor: accentColor, color: contrastText, boxShadow: `0 4px 15px -3px ${hexToRgba(accentColor, 0.4)}` };
-            const activeTiers = gender === 'female' ? config.female : config.male;
-
-            return (
-                <div className="min-h-screen pb-20">
-                    <div className="fixed top-[-20%] left-1/2 -translate-x-1/2 w-[120%] aspect-square rounded-full opacity-10 pointer-events-none blur-3xl" style={{ background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)` }} />
-                    
-                    <header className="px-6 pt-10 pb-6 border-b border-white/5 relative z-10 flex justify-between items-center">
-                        <div className="flex items-center gap-2">
-                            <Icon path={ICONS.Dna} style={{color:accentColor}} size={24} />
-                            <h1 className="text-xl font-bold tracking-tight">Titan<span style={{color:accentColor}}>Scale</span> <span className="text-[10px] text-slate-500 align-top">V13.1</span></h1>
-                        </div>
-                        <button onClick={() => setShowPalette(!showPalette)} className="p-2 rounded-full bg-slate-900 border border-slate-700" style={{color:accentColor}}><div className="w-4 h-4 rounded-full" style={{backgroundColor:accentColor}}/></button>
-                    </header>
-
-                    <div className={`overflow-hidden transition-all duration-300 ${showPalette ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
-                        <div className="bg-slate-900/90 backdrop-blur border-b border-white/10 p-6">
-                            <ColorDisk hue={hue} setHue={setHue} sat={sat} setSat={setSat} lum={lum} setLum={setLum} />
-                        </div>
+                      <div className="text-[10px] text-slate-400 mt-1 font-mono uppercase tracking-wide">
+                        Lean Mass: <span className="text-white font-bold">{results.lbmDisplay.toFixed(1)}</span> {unitSystem === 'metric' ? 'KG' : 'LBS'}
+                      </div>
                     </div>
 
-                    <main className="px-4 mt-6 relative z-10 max-w-lg mx-auto">
-                        
-                        <div className="flex justify-between mb-6">
-                            <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-800">
-                                {['male','female'].map(g => <button key={g} onClick={()=>setGender(g)} className={`px-3 py-1 rounded text-[10px] uppercase font-bold transition-all ${gender===g?'':'text-slate-500'}`} style={gender===g?btnStyle:{}}>{g}</button>)}
-                            </div>
-                            <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-800">
-                                {['metric','imperial'].map(u => <button key={u} onClick={()=>handleUnitChange(u)} className={`px-3 py-1 rounded text-[10px] uppercase font-bold transition-all ${unitSystem===u?'':'text-slate-500'}`} style={unitSystem===u?btnStyle:{}}>{u}</button>)}
-                            </div>
-                        </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className="px-2 py-1 rounded text-[10px] font-bold uppercase bg-white/10 text-white border border-white/10 min-w-[98px] text-center">
+                        {results.tierLabel}
+                      </span>
+                      <span className="px-2 py-1 rounded text-[10px] font-bold uppercase border border-white/10 text-slate-400 min-w-[98px] text-center">
+                        {results.fatLabel}
+                      </span>
+                    </div>
+                  </div>
 
-                        <div className="flex p-1 rounded-xl mb-8 border border-white/5 bg-slate-900/50">
-                            <button onClick={() => setMode('analyze')} className={`flex-1 py-3 text-[10px] font-bold uppercase rounded-lg transition-all flex items-center justify-center gap-2 ${mode !== 'analyze' ? 'text-slate-500 hover:text-white' : ''}`} style={mode === 'analyze' ? btnStyle : {}}>
-                                <Icon path={ICONS.Scale} size={14} /> Analyze Stats
-                            </button>
-                            <button onClick={() => setMode('target')} className={`flex-1 py-3 text-[10px] font-bold uppercase rounded-lg transition-all flex items-center justify-center gap-2 ${mode !== 'target' ? 'text-slate-500 hover:text-white' : ''}`} style={mode === 'target' ? btnStyle : {}}>
-                                <Icon path={ICONS.Target} size={14} /> Target Weight
-                            </button>
-                        </div>
+                  <div className="grid grid-cols-2 gap-2 mb-6">
+                    <button
+                      onClick={() => setActiveSpectrumMetric('classic')}
+                      className={`rounded-xl border text-left transition-all h-20 p-3 flex flex-col justify-between leading-none
+                        ${activeSpectrumMetric === 'classic'
+                          ? 'bg-white/10 border-white shadow-lg'
+                          : 'bg-slate-900/50 border-white/5 opacity-60 hover:opacity-100'}`}
+                    >
+                      <div className="text-[9px] uppercase text-slate-400 font-bold">FFMI</div>
+                      <div className="text-xl font-mono font-bold leading-none">{results.classic.toFixed(1)}</div>
+                    </button>
 
-                        <div className="grid grid-cols-2 gap-4 mb-8">
-                            <div className="col-span-2">
-                                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Height</label>
-                                {unitSystem === 'metric' ? (
-                                    <div className="relative"><input type="number" value={heightCm} onChange={e => setHeightCm(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 text-white font-mono text-lg outline-none focus:border-white/30" /><span className="absolute right-4 top-3.5 text-xs text-slate-500 font-bold">CM</span></div>
-                                ) : (
-                                    <div className="flex gap-2">
-                                        <div className="relative flex-1"><input type="number" value={heightFt} onChange={e => setHeightFt(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 font-mono text-lg" /><span className="absolute right-3 top-3.5 text-xs text-slate-500">FT</span></div>
-                                        <div className="relative flex-1"><input type="number" value={heightIn} onChange={e => setHeightIn(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 font-mono text-lg" /><span className="absolute right-3 top-3.5 text-xs text-slate-500">IN</span></div>
-                                    </div>
-                                )}
-                            </div>
-                            
-                            <div className="col-span-1">
-                                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">
-                                    {mode === 'analyze' ? 'Current Weight' : 
-                                     targetMetric === 'classic' ? 'Target FFMI' : 
-                                     targetMetric === 'norm' ? 'Target nFFMI' : 'Target Allo'}
-                                </label>
-                                <div className="relative">
-                                    <input type="number" 
-                                        value={mode === 'analyze' ? weight : targetValue} 
-                                        onChange={e => mode === 'analyze' ? setWeight(e.target.value) : setTargetValue(e.target.value)} 
-                                        className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 text-white font-mono text-lg outline-none focus:border-white/30" 
-                                    />
-                                    {mode === 'analyze' ? (
-                                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-slate-500 font-bold">{unitSystem === 'metric' ? 'KG' : 'LBS'}</span>
-                                    ) : (
-                                        <button onClick={toggleTargetMetric} className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
-                                            <Icon path={ICONS.Cycle} size={16} />
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
+                    <button
+                      onClick={() => setActiveSpectrumMetric('norm')}
+                      className={`rounded-xl border text-left transition-all h-20 p-3 flex flex-col justify-between leading-none
+                        ${activeSpectrumMetric === 'norm'
+                          ? 'bg-white/10 border-white shadow-lg'
+                          : 'bg-slate-900/50 border-white/5 opacity-60 hover:opacity-100'}`}
+                    >
+                      <div className="text-[9px] uppercase text-slate-400 font-bold">nFFMI</div>
+                      <div className="text-xl font-mono font-bold leading-none">{results.norm.toFixed(1)}</div>
+                    </button>
+                  </div>
 
-                            <div className="col-span-1">
-                                <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Body Fat</label>
-                                <div className="relative"><input type="number" value={bodyFat} onChange={e => setBodyFat(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-xl py-3 px-4 text-white font-mono text-lg outline-none focus:border-white/30" /><span className="absolute right-4 top-3.5 text-xs text-slate-500 font-bold">%</span></div>
-                            </div>
-                        </div>
-
-                        {results && (
-                            <div className="fade-slide-up space-y-4">
-                                <div className="rounded-3xl p-6 relative overflow-hidden backdrop-blur-xl border-2 transition-colors" style={{ backgroundColor: 'rgba(15, 23, 42, 0.6)', borderColor: accentColor, boxShadow: `0 8px 30px -10px ${hexToRgba(accentColor, 0.3)}` }}>
-                                    
-                                    <div className="flex justify-between items-start mb-6 border-b border-white/10 pb-4">
-                                        <div>
-                                            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1 block">
-                                                {mode === 'analyze' ? 'Current Weight' : 'Required Weight'}
-                                            </span>
-                                            <div className="flex items-baseline gap-2">
-                                                <h2 className="text-5xl font-black italic">{useCountUp(results.weightDisplay)}</h2>
-                                                <span className="text-lg font-bold text-slate-500">{unitSystem==='metric'?'kg':'lbs'}</span>
-                                            </div>
-                                            
-                                            <div className="text-[10px] text-slate-400 mt-1 font-mono uppercase tracking-wide">
-                                                Lean Mass: <span className="text-white font-bold">{results.lbmDisplay.toFixed(1)}</span> {unitSystem==='metric'?'KG':'LBS'}
-                                            </div>
-
-                                        </div>
-                                        <div className="flex flex-col items-end gap-2">
-                                            <span className="px-2 py-1 rounded text-[10px] font-bold uppercase bg-white/10 text-white border border-white/10 min-w-[80px] text-center">{results.tierLabel}</span>
-                                            <span className="px-2 py-1 rounded text-[10px] font-bold uppercase border border-white/10 text-slate-400 min-w-[80px] text-center">{results.fatLabel}</span>
-                                        </div>
-                                    </div>
-                                    
-                                    <div className="grid grid-cols-3 gap-2 mb-6">
-                                        <button 
-                                            onClick={() => setActiveSpectrumMetric('classic')}
-                                            className={`p-3 rounded-xl border text-left transition-all ${activeSpectrumMetric === 'classic' ? 'bg-white/10 border-white shadow-lg' : 'bg-slate-900/50 border-white/5 opacity-60 hover:opacity-100'}`}
-                                        >
-                                            <div className="text-[9px] uppercase text-slate-400 font-bold mb-1">FFMI</div>
-                                            <div className="text-xl font-mono font-bold">{results.classic.toFixed(1)}</div>
-                                        </button>
-                                        
-                                        <button 
-                                            onClick={() => setActiveSpectrumMetric('norm')}
-                                            className={`p-3 rounded-xl border text-left transition-all ${activeSpectrumMetric === 'norm' ? 'bg-white/10 border-white shadow-lg' : 'bg-slate-900/50 border-white/5 opacity-60 hover:opacity-100'}`}
-                                        >
-                                            <div className="text-[9px] uppercase text-slate-400 font-bold mb-1">nFFMI</div>
-                                            <div className="text-xl font-mono font-bold">{results.norm.toFixed(1)}</div>
-                                        </button>
-                                        
-                                        <button 
-                                            onClick={() => setActiveSpectrumMetric('allo')}
-                                            className={`p-3 rounded-xl border text-left transition-all ${activeSpectrumMetric === 'allo' ? 'bg-white/10 border-white shadow-lg' : 'bg-slate-900/50 border-white/5 opacity-60 hover:opacity-100'}`}
-                                        >
-                                            <div className="text-[9px] uppercase text-slate-400 font-bold mb-1">Allometric</div>
-                                            <div className="text-xl font-mono font-bold">{results.allo.toFixed(1)}</div>
-                                        </button>
-                                    </div>
-
-                                    <div>
-                                        <h3 className="text-2xl font-black italic uppercase leading-none mb-2" style={{color:accentColor}}>{profile.hook}</h3>
-                                        <p className="text-sm text-slate-300 leading-relaxed">{profile.visual}</p>
-                                        <p className="text-xs text-slate-500 italic mt-1">{profile.impact}</p>
-                                    </div>
-                                </div>
-                                
-                                <SpectrumViewer 
-                                    results={results} 
-                                    tiers={activeTiers} 
-                                    accentColor={accentColor} 
-                                    activeMetric={activeSpectrumMetric}
-                                />
-
-                            </div>
-                        )}
-                    </main>
+                  <div>
+                    <h3 className="text-2xl font-black italic uppercase leading-none mb-2" style={{ color: accentColor }}>
+                      {profile.hook}
+                    </h3>
+                    <p className="text-sm text-slate-300 leading-relaxed">{profile.visual}</p>
+                    <p className="text-xs text-slate-500 leading-relaxed mt-2">{profile.impact}</p>
+                  </div>
                 </div>
-            );
-        };
-        const root = createRoot(document.getElementById('root'));
-        root.render(<App />);
-    </script>
+
+                <SpectrumViewer results={results} tiers={activeTiers} accentColor={accentColor} activeMetric={activeSpectrumMetric} />
+              </div>
+            )}
+          </main>
+        </div>
+      );
+    };
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
 </body>
 </html>
